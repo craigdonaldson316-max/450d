@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Arrange files into the Android project layout
+        run: |
+          set -e
+          if [ -f AndroidManifest.xml ]; then
+            mkdir -p app/src/main/java/com/craigdonaldson/canonir
+            mkdir -p app/src/main/res/layout app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
+            mv build.gradle app/build.gradle
+            mv "build (1).gradle" build.gradle
+            mv AndroidManifest.xml app/src/main/
+            mv MainActivity.java app/src/main/java/com/craigdonaldson/canonir/
+            mv activity_main.xml app/src/main/res/layout/
+            mv colors.xml strings.xml styles.xml app/src/main/res/values/
+            mv fire_button.xml ic_launcher_foreground.xml app/src/main/res/drawable/
+            mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk CanonIRRemote.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CanonIRRemote-apk
+          path: CanonIRRemote.apk
+
+      - name: Publish to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          body: Debug build of the Canon 450D IR Remote app. Download CanonIRRemote.apk below.
+          files: CanonIRRemote.apk
+          make_latest: 'true'
