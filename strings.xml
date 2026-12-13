@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">450D IR Remote</string>
+    <string name="title">Canon 450D IR Remote</string>
+    <string name="shoot">SHOOT</string>
+    <string name="mode_immediate">Immediate</string>
+    <string name="mode_delay">2 second delay</string>
+    <string name="volume_trigger">Volume keys trigger the shutter</string>
+    <string name="interval_title">Intervalometer</string>
+    <string name="interval_hint">Seconds between shots</string>
+    <string name="shots_hint">Shots (0 = until stopped)</string>
+    <string name="start_interval">Start sequence</string>
+    <string name="stop_interval">Stop sequence</string>
+    <string name="stopped">Stopped</string>
+    <string name="finished">Finished: %1$d shots sent</string>
+    <string name="progress">Shots sent: %1$d</string>
+    <string name="progress_total">Shots sent: %1$d of %2$d</string>
+    <string name="send_failed">Could not send the IR signal</string>
+    <string name="no_ir">No IR blaster found on this phone</string>
+    <string name="ir_ready">IR blaster ready. Supported carrier: %1$s</string>
+    <string name="sent_info">Sent: carrier %1$d Hz, gap %2$d us</string>
+    <string name="advanced_title">Advanced</string>
+    <string name="carrier_hint">Carrier frequency (Hz)</string>
+    <string name="help_text">Point the top edge of the phone (where the IR blaster is) at the sensor on the front of the camera grip, within a few metres. On the camera, set the drive mode to the self-timer / remote control icon first.</string>
+</resources>
