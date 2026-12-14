@@ -17,18 +17,12 @@ jobs:
       - name: Arrange files into the Android project layout
         run: |
           set -e
-          if [ -f AndroidManifest.xml ]; then
-            mkdir -p app/src/main/java/com/craigdonaldson/canonir
-            mkdir -p app/src/main/res/layout app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
-            mv build.gradle app/build.gradle
-            mv "build (1).gradle" build.gradle
-            mv AndroidManifest.xml app/src/main/
-            mv MainActivity.java app/src/main/java/com/craigdonaldson/canonir/
-            mv activity_main.xml app/src/main/res/layout/
-            mv colors.xml strings.xml styles.xml app/src/main/res/values/
-            mv fire_button.xml ic_launcher_foreground.xml app/src/main/res/drawable/
-            mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
-          fi
+          for f in *__*; do
+            [ -f "$f" ] || continue
+            dest="${f//__//}"
+            mkdir -p "$(dirname "$dest")"
+            mv "$f" "$dest"
+          done
 
       - uses: actions/setup-java@v4
         with:
