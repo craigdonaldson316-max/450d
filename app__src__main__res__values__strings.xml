@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">450D Remote</string>
+    <string name="title">450D Remote</string>
+    <string name="shoot">SHOOT</string>
+    <string name="mode_immediate">Immediate</string>
+    <string name="mode_delay">2 s delay</string>
+    <string name="interval_title">Intervalometer</string>
+    <string name="interval_label">Every</string>
+    <string name="seconds_suffix">s</string>
+    <string name="shots_label">Shots</string>
+    <string name="shots_hint">∞</string>
+    <string name="idle">Idle</string>
+    <string name="start_interval">Start sequence</string>
+    <string name="stop_interval">Stop sequence</string>
+    <string name="stopped">Stopped</string>
+    <string name="finished">Finished: %1$d shots sent</string>
+    <string name="progress">Shots sent: %1$d</string>
+    <string name="progress_total">Shots sent: %1$d of %2$d</string>
+    <string name="send_failed">Could not send the IR signal</string>
+    <string name="no_ir">No IR blaster found on this phone</string>
+    <string name="chip_ready">IR blaster ready</string>
+    <string name="chip_missing">No IR blaster</string>
+    <string name="hint">Aim the top edge of the phone at the camera grip</string>
+    <string name="sent_info">Sent · %1$d Hz · gap %2$d µs</string>
+    <string name="advanced_show">Advanced</string>
+    <string name="advanced_hide">Hide advanced</string>
+    <string name="volume_trigger">Volume keys trigger the shutter</string>
+    <string name="carrier_hint">Carrier frequency (Hz)</string>
+    <string name="carrier_supported">Phone supports: %1$s</string>
+    <string name="carrier_unknown">Supported range unknown</string>
+</resources>
