@@ -21,7 +21,7 @@ import java.util.ArrayList;
 public class TestActivity extends Activity {
     // {start Hz, end Hz, step Hz}. Each range contains 32768 Hz exactly.
     private static final int[][] RANGES = {{31268, 34768, 250}, {28268, 40268, 500}, {20768, 60768, 2000}};
-    private static final int[] PAUSES_MS = {3000, 5000, 8000};
+    private static final int[] PAUSES_MS = {2000, 3000, 5000, 8000};
 
     private ConsumerIrManager ir;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -93,7 +93,7 @@ public class TestActivity extends Activity {
         root.addView(row);
         root.addView(Ui.button(this, "Send once", Color.parseColor("#C62828"), v -> {
             int r = transmit(freq, style);
-            if (r == 0) status.setText("Sent " + freq + " Hz | " + IrCore.STYLE_NAMES[style] + " | " + (twoSec ? "2 s delay" : "instant"));
+            if (r == 0) status.setText("Sent " + lastSent[0] + " Hz (asked for " + freq + ") | " + IrCore.STYLE_NAMES[style] + " | " + (twoSec ? "2 s delay" : "instant"));
             else if (r == 1) status.setText("That frequency is outside what this phone supports.");
         }));
 
@@ -102,7 +102,7 @@ public class TestActivity extends Activity {
                 1, RadioGroup.VERTICAL, i -> rangeIdx = i));
         root.addView(Ui.group(this, new String[]{"Selected style only", "All styles"}, 0, RadioGroup.HORIZONTAL, i -> scopeIdx = i));
         root.addView(Ui.label(this, "Pause between steps", 12, mute, false));
-        root.addView(Ui.group(this, new String[]{"3 s", "5 s", "8 s"}, 1, RadioGroup.HORIZONTAL, i -> pauseIdx = i));
+        root.addView(Ui.group(this, new String[]{"2 s", "3 s", "5 s", "8 s"}, 1, RadioGroup.HORIZONTAL, i -> pauseIdx = i));
         startBtn = Ui.button(this, "Start sweep", Color.parseColor("#3A3D47"), v -> toggleSweep());
         root.addView(startBtn);
 
@@ -147,15 +147,15 @@ public class TestActivity extends Activity {
     /** Returns 0 = sent, 1 = skipped (frequency unsupported), 2 = fatal error. */
     private int transmit(int f, int st) {
         if (ir == null || !ir.hasIrEmitter()) { status.setText("No IR blaster on this phone."); return 2; }
-        if (!IrCore.supports(ir, f)) return 1;
+        int actual = IrCore.nearestSupported(ir, f); // phone may only offer fixed frequencies
         try {
-            ir.transmit(f, IrCore.pattern(f, st, twoSec));
+            ir.transmit(actual, IrCore.pattern(actual, st, twoSec));
         } catch (Exception e) {
             status.setText("Send failed: " + e.getMessage());
             return 2;
         }
-        lastSent = new int[]{f, st};
-        log.insert(0, f + " Hz | " + IrCore.STYLE_NAMES[st] + " | " + (twoSec ? "2 s" : "instant") + "\n");
+        lastSent = new int[]{actual, st};
+        log.insert(0, (actual == f ? String.valueOf(f) : f + " -> " + actual) + " Hz | " + IrCore.STYLE_NAMES[st] + " | " + (twoSec ? "2 s" : "instant") + "\n");
         if (log.length() > 500) log.setLength(500);
         logView.setText(log.toString());
         firedBtn.setEnabled(true);
@@ -168,15 +168,22 @@ public class TestActivity extends Activity {
         ArrayList<Integer> styles = new ArrayList<>();
         if (scopeIdx == 0) styles.add(style);
         else for (int i = 0; i < IrCore.STYLE_NAMES.length; i++) styles.add(i);
+        ArrayList<Integer> freqs = (ir == null || !ir.hasIrEmitter())
+                ? new ArrayList<Integer>() : IrCore.sweepFrequencies(ir, r[0], r[1], r[2]);
         for (int st : styles) {
-            for (int f = r[0]; f <= r[1]; f += r[2]) steps.add(new int[]{f, st});
+            for (int f : freqs) steps.add(new int[]{f, st});
         }
     }
 
     private void toggleSweep() {
         if (running) { finishSweep("Sweep stopped."); return; }
         buildSteps();
-        if (steps.isEmpty()) return;
+        if (steps.isEmpty()) {
+            status.setText(ir == null || !ir.hasIrEmitter()
+                    ? "No IR blaster on this phone."
+                    : "This phone has no supported carrier frequency in that range. Try the Wide range. Supported: " + IrCore.ranges(ir));
+            return;
+        }
         running = true;
         idx = 0;
         startBtn.setText("Stop sweep");

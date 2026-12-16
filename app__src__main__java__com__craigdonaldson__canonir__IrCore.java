@@ -73,9 +73,32 @@ final class IrCore {
         StringBuilder sb = new StringBuilder();
         for (ConsumerIrManager.CarrierFrequencyRange x : r) {
             if (sb.length() > 0) sb.append(", ");
-            sb.append(x.getMinFrequency()).append("-").append(x.getMaxFrequency()).append(" Hz");
+            if (x.getMinFrequency() == x.getMaxFrequency()) sb.append(x.getMinFrequency()).append(" Hz");
+            else sb.append(x.getMinFrequency()).append("-").append(x.getMaxFrequency()).append(" Hz");
         }
         return sb.toString();
+    }
+
+    /** Frequencies to sweep: only ones the phone really supports, inside the chosen window. */
+    static java.util.ArrayList<Integer> sweepFrequencies(ConsumerIrManager ir, int lo, int hi, int step) {
+        java.util.TreeSet<Integer> out = new java.util.TreeSet<>();
+        ConsumerIrManager.CarrierFrequencyRange[] r = ir.getCarrierFrequencies();
+        if (r == null || r.length == 0) {
+            for (int f = lo; f <= hi; f += step) out.add(f);
+        } else {
+            for (ConsumerIrManager.CarrierFrequencyRange x : r) {
+                int a = x.getMinFrequency();
+                int b = x.getMaxFrequency();
+                if (a == b) { // phone only offers this one fixed frequency
+                    if (a >= lo && a <= hi) out.add(a);
+                } else {
+                    for (int f = lo; f <= hi; f += step) {
+                        if (f >= a && f <= b) out.add(f);
+                    }
+                }
+            }
+        }
+        return new java.util.ArrayList<>(out);
     }
 
     private static final String PREFS = "ircfg";
