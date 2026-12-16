@@ -2,6 +2,7 @@ package com.craigdonaldson.canonir;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.hardware.ConsumerIrManager;
 import android.os.Bundle;
@@ -112,8 +113,11 @@ public class MainActivity extends Activity {
         carrierEdit = findViewById(R.id.carrierEdit);
         intervalEdit = findViewById(R.id.intervalEdit);
         shotsEdit = findViewById(R.id.shotsEdit);
+        Button testLabButton = findViewById(R.id.testLabButton);
+        testLabButton.setOnClickListener(v -> startActivity(new Intent(this, TestActivity.class)));
 
         ir = (ConsumerIrManager) getSystemService(Context.CONSUMER_IR_SERVICE);
+        carrierEdit.setText(String.valueOf(IrCore.savedFreq(this)));
         showHardwareStatus();
 
         modeGroup.setOnCheckedChangeListener((group, checkedId) -> updateModeStyle());
@@ -223,10 +227,9 @@ public class MainActivity extends Activity {
             return false;
         }
         int carrier = resolveCarrier();
-        int burst = (int) Math.round(PULSES_PER_BURST * 1_000_000.0 / carrier);
         int gap = modeDelay.isChecked() ? GAP_DELAYED_US : GAP_IMMEDIATE_US;
-        // ConsumerIrManager patterns alternate on/off durations in microseconds, starting with "on".
-        int[] pattern = {burst, gap, burst, TRAILING_GAP_US};
+        // Pattern style and carrier come from the Test lab (defaults match the original signal).
+        int[] pattern = IrCore.pattern(carrier, IrCore.savedStyle(this), modeDelay.isChecked());
         try {
             ir.transmit(carrier, pattern);
         } catch (RuntimeException e) {
@@ -271,6 +274,12 @@ public class MainActivity extends Activity {
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        carrierEdit.setText(String.valueOf(IrCore.savedFreq(this)));
     }
 
     @Override
