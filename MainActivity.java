@@ -1,231 +1,139 @@
-package com.craigdonaldson.canonir;
+package com.example.canon450dremote;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.ConsumerIrManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.HapticFeedbackConstants;
-import android.view.KeyEvent;
+import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
-import android.widget.RadioButton;
+import android.widget.LinearLayout;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
-/**
- * Canon EOS 450D (Rebel XSi) IR remote.
- *
- * Emulates the Canon RC-1 remote: two bursts of 16 carrier pulses (about 32.7 kHz)
- * separated by a gap. A 7.33 ms gap means "shoot now"; a 5.36 ms gap means "shoot
- * after 2 seconds".
- */
+/** Sends the Canon RC-1 infrared shutter signal through the phone's IR blaster. */
 public class MainActivity extends Activity {
-
-    private static final int DEFAULT_CARRIER_HZ = 32768;
-    private static final int PULSES_PER_BURST = 16;
-    private static final int GAP_IMMEDIATE_US = 7330;
-    private static final int GAP_DELAYED_US = 5360;
-    private static final int TRAILING_GAP_US = 2000;
+    private static final int[] TIMER_SECONDS = {0, 3, 5, 10};
 
     private ConsumerIrManager ir;
-
-    private TextView statusText;
-    private TextView intervalStatus;
-    private Button fireButton;
-    private Button intervalButton;
-    private RadioButton modeDelay;
-    private CheckBox volumeCheck;
-    private EditText carrierEdit;
-    private EditText intervalEdit;
-    private EditText shotsEdit;
-
+    private Button capture;
+    private TextView status;
+    private boolean twoSecondMode = false;
+    private int timerIndex = 0;
+    private int remaining = 0;
+    private boolean counting = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean running;
-    private int shotsTaken;
-    private int shotsTotal;
-    private long intervalMs;
 
     private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!running) {
+        @Override public void run() {
+            if (!counting) return;
+            if (remaining <= 0) {
+                counting = false;
+                capture.setText("CAPTURE");
+                fire();
                 return;
             }
-            if (!fire()) {
-                stopInterval(getString(R.string.send_failed));
-                return;
-            }
-            shotsTaken++;
-            if (shotsTotal > 0 && shotsTaken >= shotsTotal) {
-                stopInterval(getString(R.string.finished, shotsTaken));
-                return;
-            }
-            if (shotsTotal > 0) {
-                intervalStatus.setText(getString(R.string.progress_total, shotsTaken, shotsTotal));
-            } else {
-                intervalStatus.setText(getString(R.string.progress, shotsTaken));
-            }
-            handler.postDelayed(this, intervalMs);
+            capture.setText(String.valueOf(remaining));
+            remaining--;
+            handler.postDelayed(this, 1000);
         }
     };
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-
-        statusText = findViewById(R.id.statusText);
-        intervalStatus = findViewById(R.id.intervalStatus);
-        fireButton = findViewById(R.id.fireButton);
-        intervalButton = findViewById(R.id.intervalButton);
-        modeDelay = findViewById(R.id.modeDelay);
-        volumeCheck = findViewById(R.id.volumeCheck);
-        carrierEdit = findViewById(R.id.carrierEdit);
-        intervalEdit = findViewById(R.id.intervalEdit);
-        shotsEdit = findViewById(R.id.shotsEdit);
-
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ir = (ConsumerIrManager) getSystemService(Context.CONSUMER_IR_SERVICE);
-        showHardwareStatus();
 
-        fireButton.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            fire();
-        });
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackgroundColor(Color.parseColor("#0B1220"));
+        root.setPadding(Ui.dp(this, 24), Ui.dp(this, 40), Ui.dp(this, 24), Ui.dp(this, 24));
 
-        intervalButton.setOnClickListener(v -> {
-            if (running) {
-                stopInterval(getString(R.string.stopped));
-            } else {
-                startInterval();
-            }
-        });
+        root.addView(Ui.label(this, "Canon 450D Remote", 26, Color.WHITE, true));
+        boolean hasIr = ir != null && ir.hasIrEmitter();
+        root.addView(Ui.label(this, hasIr
+                ? "IR blaster found. Point the top edge of the phone at the front of the camera (grip side), within about 20-30 cm to start with."
+                : "This phone reports no IR blaster, so this app cannot work on it.",
+                14, hasIr ? Color.parseColor("#A9BCD0") : Color.parseColor("#FF4D6D"), false));
+
+        root.addView(Ui.label(this, "Camera mode (match the button on a Canon RC-1)", 13, Color.parseColor("#62B8DC"), true));
+        root.addView(Ui.group(this, new String[]{"Instant", "2 s delay"}, 0, RadioGroup.HORIZONTAL, i -> twoSecondMode = (i == 1)));
+
+        root.addView(Ui.label(this, "Phone countdown before sending", 13, Color.parseColor("#62B8DC"), true));
+        root.addView(Ui.group(this, new String[]{"Off", "3 s", "5 s", "10 s"}, 0, RadioGroup.HORIZONTAL, i -> timerIndex = i));
+
+        capture = new Button(this);
+        capture.setText("CAPTURE");
+        capture.setTextSize(24);
+        capture.setTextColor(Color.WHITE);
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(Color.parseColor("#D0002F"));
+        capture.setBackground(disc);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 200), Ui.dp(this, 200));
+        lp.setMargins(0, Ui.dp(this, 24), 0, Ui.dp(this, 16));
+        capture.setLayoutParams(lp);
+        capture.setOnClickListener(v -> onCaptureClicked());
+        root.addView(capture);
+
+        status = Ui.label(this, "Ready. On the camera, set the drive mode to the remote-control icon.", 14, Color.parseColor("#A9BCD0"), false);
+        root.addView(status);
+
+        Button test = Ui.button(this, "Test lab (find a signal that works)", Color.parseColor("#1F3A58"),
+                v -> startActivity(new Intent(this, TestActivity.class)));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tp.setMargins(0, Ui.dp(this, 16), 0, 0);
+        test.setLayoutParams(tp);
+        root.addView(test);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Color.parseColor("#0B1220"));
+        sv.addView(root);
+        setContentView(sv);
     }
 
-    private boolean hasIr() {
-        return ir != null && ir.hasIrEmitter();
-    }
-
-    private void showHardwareStatus() {
-        if (!hasIr()) {
-            statusText.setText(R.string.no_ir);
-            fireButton.setEnabled(false);
-            intervalButton.setEnabled(false);
+    private void onCaptureClicked() {
+        if (counting) { // second tap cancels
+            counting = false;
+            handler.removeCallbacks(tick);
+            capture.setText("CAPTURE");
+            status.setText("Countdown cancelled.");
             return;
         }
-        StringBuilder sb = new StringBuilder();
-        ConsumerIrManager.CarrierFrequencyRange[] ranges = ir.getCarrierFrequencies();
-        if (ranges != null) {
-            for (ConsumerIrManager.CarrierFrequencyRange r : ranges) {
-                if (sb.length() > 0) {
-                    sb.append(", ");
-                }
-                sb.append(r.getMinFrequency()).append("-").append(r.getMaxFrequency()).append(" Hz");
-            }
-        }
-        if (sb.length() == 0) {
-            sb.append("unknown");
-        }
-        statusText.setText(getString(R.string.ir_ready, sb.toString()));
-    }
-
-    private static int parseInt(EditText e, int fallback) {
-        try {
-            return Integer.parseInt(e.getText().toString().trim());
-        } catch (NumberFormatException ex) {
-            return fallback;
-        }
-    }
-
-    /** Clamp the requested carrier into whatever range the phone's IR blaster supports. */
-    private int resolveCarrier() {
-        int requested = parseInt(carrierEdit, DEFAULT_CARRIER_HZ);
-        if (requested <= 0) {
-            requested = DEFAULT_CARRIER_HZ;
-        }
-        ConsumerIrManager.CarrierFrequencyRange[] ranges = ir.getCarrierFrequencies();
-        if (ranges == null || ranges.length == 0) {
-            return requested;
-        }
-        int best = requested;
-        long bestDistance = Long.MAX_VALUE;
-        for (ConsumerIrManager.CarrierFrequencyRange r : ranges) {
-            int min = r.getMinFrequency();
-            int max = r.getMaxFrequency();
-            if (requested >= min && requested <= max) {
-                return requested;
-            }
-            int clamped = requested < min ? min : max;
-            long distance = Math.abs((long) clamped - requested);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = clamped;
-            }
-        }
-        return best;
-    }
-
-    /** Sends one Canon RC-1 style shutter command. Returns true if it was handed to the IR driver. */
-    private boolean fire() {
-        if (!hasIr()) {
-            Toast.makeText(this, R.string.no_ir, Toast.LENGTH_SHORT).show();
-            return false;
-        }
-        int carrier = resolveCarrier();
-        int burst = (int) Math.round(PULSES_PER_BURST * 1_000_000.0 / carrier);
-        int gap = modeDelay.isChecked() ? GAP_DELAYED_US : GAP_IMMEDIATE_US;
-        // ConsumerIrManager patterns alternate on/off durations in microseconds, starting with "on".
-        int[] pattern = {burst, gap, burst, TRAILING_GAP_US};
-        try {
-            ir.transmit(carrier, pattern);
-        } catch (RuntimeException e) {
-            Toast.makeText(this, R.string.send_failed, Toast.LENGTH_SHORT).show();
-            return false;
-        }
-        statusText.setText(getString(R.string.sent_info, carrier, gap));
-        return true;
-    }
-
-    private void startInterval() {
-        int seconds = Math.max(1, parseInt(intervalEdit, 5));
-        shotsTotal = Math.max(0, parseInt(shotsEdit, 0));
-        intervalMs = seconds * 1000L;
-        shotsTaken = 0;
-        running = true;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        intervalButton.setText(R.string.stop_interval);
-        handler.removeCallbacks(tick);
+        int secs = TIMER_SECONDS[timerIndex];
+        if (secs == 0) { fire(); return; }
+        counting = true;
+        remaining = secs;
+        status.setText("Sending in " + secs + " s. Tap again to cancel.");
         handler.post(tick);
     }
 
-    private void stopInterval(String message) {
-        running = false;
-        handler.removeCallbacks(tick);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        intervalButton.setText(R.string.start_interval);
-        intervalStatus.setText(message);
+    private void fire() {
+        if (ir == null || !ir.hasIrEmitter()) {
+            status.setText("No IR blaster available on this phone.");
+            return;
+        }
+        int style = IrCore.savedStyle(this);
+        int freq = IrCore.nearestSupported(ir, IrCore.savedFreq(this));
+        try {
+            ir.transmit(freq, IrCore.pattern(freq, style, twoSecondMode));
+            status.setText("Signal sent: " + freq + " Hz, " + IrCore.STYLE_NAMES[style] + ", "
+                    + (twoSecondMode ? "2 s delay" : "instant") + ".");
+        } catch (Exception e) {
+            status.setText("Send failed: " + e.getMessage());
+        }
     }
 
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (volumeCheck.isChecked()
-                && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
-            if (event.getRepeatCount() == 0) {
-                fire();
-            }
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
-    }
-
-    @Override
-    protected void onStop() {
-        if (running) {
-            stopInterval(getString(R.string.stopped));
-        }
-        super.onStop();
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

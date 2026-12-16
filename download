@@ -1,9 +1,5 @@
-*.iml
 .gradle/
-/local.properties
-/.idea/
-.DS_Store
-/build/
-/app/build/
-/captures/
-*.apk
+build/
+local.properties
+.idea/
+*.iml
